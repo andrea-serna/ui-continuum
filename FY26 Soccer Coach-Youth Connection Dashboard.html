@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FY26 Soccer: Coach-Youth Experience Connection Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f6fa; color: #222; }
+
+  .header {
+    background: linear-gradient(135deg, #1a3a5c 0%, #2d6a9f 100%);
+    color: white; padding: 28px 40px; display: flex; align-items: center; gap: 20px;
+  }
+  .header-icon { font-size: 2.4rem; }
+  .header h1 { font-size: 1.6rem; font-weight: 700; line-height: 1.3; }
+  .header p  { font-size: 0.9rem; opacity: 0.85; margin-top: 4px; }
+
+  .container { max-width: 1280px; margin: 0 auto; padding: 28px 24px; }
+
+  .section-title {
+    font-size: 1.1rem; font-weight: 700; color: #1a3a5c;
+    border-left: 4px solid #2d6a9f; padding-left: 12px; margin-bottom: 18px;
+  }
+
+  .kpi-row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 28px; }
+  .kpi { background: white; border-radius: 10px; padding: 18px 22px; flex: 1; min-width: 150px;
+         box-shadow: 0 2px 8px rgba(0,0,0,0.06); border-top: 4px solid #2d6a9f; }
+  .kpi.youth { border-color: #27ae60; }
+  .kpi.coach { border-color: #e67e22; }
+  .kpi.rec   { border-color: #8e44ad; }
+  .kpi-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: #666; margin-bottom: 6px; }
+  .kpi-val   { font-size: 2rem; font-weight: 700; color: #1a3a5c; }
+  .kpi-sub   { font-size: 0.75rem; color: #888; margin-top: 2px; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 28px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 28px; }
+
+  .card { background: white; border-radius: 10px; padding: 22px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+  .card h3 { font-size: 0.95rem; font-weight: 700; color: #1a3a5c; margin-bottom: 14px; }
+  .card canvas { max-height: 320px; }
+
+  .insight-box {
+    background: #eaf3fb; border-left: 4px solid #2d6a9f;
+    border-radius: 6px; padding: 16px 20px; margin-bottom: 24px;
+  }
+  .insight-box h3 { font-size: 0.95rem; font-weight: 700; color: #1a3a5c; margin-bottom: 10px; }
+  .insight-box ul { padding-left: 18px; }
+  .insight-box li { font-size: 0.88rem; color: #333; margin-bottom: 7px; line-height: 1.5; }
+
+  .finding-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; margin-bottom: 28px; }
+  .finding-card {
+    background: white; border-radius: 10px; padding: 18px 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06); border-top: 4px solid #bdc3c7;
+  }
+  .finding-card.positive { border-color: #27ae60; }
+  .finding-card.neutral  { border-color: #f39c12; }
+  .finding-card.note     { border-color: #8e44ad; }
+  .finding-card h4 { font-size: 0.85rem; font-weight: 700; color: #444; margin-bottom: 8px; }
+  .finding-card p  { font-size: 0.82rem; color: #555; line-height: 1.5; }
+
+  .legend-row { display: flex; gap: 18px; flex-wrap: wrap; font-size: 0.8rem; color: #555; margin-top: 10px; }
+  .legend-dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; margin-right: 5px; vertical-align: middle; }
+
+  .school-table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+  .school-table th { background: #1a3a5c; color: white; padding: 9px 12px; text-align: left; font-weight: 600; }
+  .school-table td { padding: 8px 12px; border-bottom: 1px solid #e8ecf0; }
+  .school-table tr:nth-child(even) td { background: #f9fafb; }
+  .score-bar { display: flex; align-items: center; gap: 8px; }
+  .score-fill { height: 10px; border-radius: 5px; background: #2d6a9f; }
+  .score-num  { font-weight: 600; color: #1a3a5c; min-width: 32px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.72rem; font-weight: 600; }
+  .badge-hi  { background: #d4edda; color: #155724; }
+  .badge-med { background: #fff3cd; color: #856404; }
+  .badge-lo  { background: #f8d7da; color: #721c24; }
+
+  .note-box { background: #fef9e7; border: 1px solid #f7dc6f; border-radius: 8px; padding: 14px 18px;
+              font-size: 0.83rem; color: #555; line-height: 1.6; margin-bottom: 24px; }
+
+  footer { text-align: center; color: #aaa; font-size: 0.76rem; padding: 24px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-icon">⚽</div>
+  <div>
+    <h1>FY26 Soccer: Coach Experience & Youth Experience Connection</h1>
+    <p>School-level analysis linking Head Coach Survey (Posttest) with Youth Experience Survey &bull; 12 overlapping schools</p>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- KPI Row -->
+  <div class="kpi-row">
+    <div class="kpi youth">
+      <div class="kpi-label">Youth: Feels Safe</div>
+      <div class="kpi-val">4.58</div>
+      <div class="kpi-sub">out of 5.0 &bull; n=279 youth</div>
+    </div>
+    <div class="kpi youth">
+      <div class="kpi-label">Youth: Feels Included</div>
+      <div class="kpi-val">4.34</div>
+      <div class="kpi-sub">out of 5.0</div>
+    </div>
+    <div class="kpi youth">
+      <div class="kpi-label">Youth: Has Fun</div>
+      <div class="kpi-val">4.78</div>
+      <div class="kpi-sub">out of 5.0</div>
+    </div>
+    <div class="kpi rec">
+      <div class="kpi-label">Would Recommend</div>
+      <div class="kpi-val">97.8%</div>
+      <div class="kpi-sub">of youth survey respondents</div>
+    </div>
+    <div class="kpi coach">
+      <div class="kpi-label">Coach SEL Composite</div>
+      <div class="kpi-val">4.17</div>
+      <div class="kpi-sub">out of 5.0 &bull; n=479 coach ratings</div>
+    </div>
+    <div class="kpi coach">
+      <div class="kpi-label">Coach: Social Skills</div>
+      <div class="kpi-val">4.18</div>
+      <div class="kpi-sub">out of 5.0</div>
+    </div>
+    <div class="kpi coach">
+      <div class="kpi-label">Coach: Empathy</div>
+      <div class="kpi-val">4.10</div>
+      <div class="kpi-sub">out of 5.0</div>
+    </div>
+  </div>
+
+  <!-- Key Findings -->
+  <h2 class="section-title">Key Findings</h2>
+  <div class="finding-grid" style="margin-bottom:24px;">
+    <div class="finding-card positive">
+      <h4>✅ Both Surveys Show High Scores</h4>
+      <p>Youth report strong feelings of safety (4.58/5), fun (4.78/5), and inclusion (4.34/5). Coaches rate student SEL at 4.17/5 overall. 97.8% of youth would recommend the program.</p>
+    </div>
+    <div class="finding-card neutral">
+      <h4>📊 Positive Trend, Not Significant</h4>
+      <p>Schools with higher coach SEL ratings tend to have higher youth experience scores (r=0.17–0.28), but with only 12 overlapping schools the pattern is not statistically significant. This is expected given the small n.</p>
+    </div>
+    <div class="finding-card note">
+      <h4>🔗 Strongest Link: Empathy &amp; Recommend</h4>
+      <p>The coach Empathy subscale shows the strongest association with youth experience (r=0.27 vs composite, r=0.40 vs % recommend). Schools where coaches observe more empathetic students tend to have higher recommendation rates.</p>
+    </div>
+    <div class="finding-card positive">
+      <h4>⭐ Consistently High: Clay &amp; Ward</h4>
+      <p>Clay and Ward rank in the top 3 on both surveys — high coach SEL ratings and high youth experience scores. Nobel ranks high on youth experience with solid coach scores.</p>
+    </div>
+    <div class="finding-card neutral">
+      <h4>📐 Different Constructs</h4>
+      <p>Coach survey measures observed student behavior (SEL skills); youth survey measures subjective experience (safety, fun, inclusion). These naturally differ — a school can have great SEL behavior yet lower perceived fun, or vice versa.</p>
+    </div>
+    <div class="finding-card note">
+      <h4>💡 Recommendation</h4>
+      <p>Add a youth survey item about coach quality or trust to enable direct coach-youth linkage in future years. Expanding to more schools in both surveys would increase statistical power.</p>
+    </div>
+  </div>
+
+  <!-- Scatter: coach composite vs YES composite -->
+  <div class="grid-2">
+    <div class="card">
+      <h3>Coach SEL vs Youth Experience — by School</h3>
+      <canvas id="scatterMain"></canvas>
+      <div class="legend-row">
+        <span><span class="legend-dot" style="background:#2d6a9f"></span>Each dot = 1 school</span>
+        <span style="color:#888">r = 0.171, p = 0.595 (n=12)</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Coach Social Skills vs Youth % Recommend — by School</h3>
+      <canvas id="scatterRec"></canvas>
+      <div class="legend-row">
+        <span><span class="legend-dot" style="background:#8e44ad"></span>Each dot = 1 school</span>
+        <span style="color:#888">r = 0.477, p = 0.117 (n=12)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bar chart: schools side-by-side -->
+  <div class="card" style="margin-bottom:24px;">
+    <h3>School Comparison: Coach SEL Composite vs Youth Experience Composite</h3>
+    <canvas id="barSchools" style="max-height:280px;"></canvas>
+    <div class="legend-row" style="margin-top:10px;">
+      <span><span class="legend-dot" style="background:#e67e22"></span>Coach SEL Composite (1–5)</span>
+      <span><span class="legend-dot" style="background:#27ae60"></span>Youth Experience Composite (1–5)</span>
+    </div>
+  </div>
+
+  <!-- Item correlations bar -->
+  <div class="card" style="margin-bottom:24px;">
+    <h3>Coach Survey Items — Correlation with Youth Experience Composite (by school, n=12)</h3>
+    <canvas id="itemCorr" style="max-height:380px;"></canvas>
+    <div class="legend-row" style="margin-top:10px;">
+      <span><span class="legend-dot" style="background:#27ae60"></span>Social Domain</span>
+      <span><span class="legend-dot" style="background:#2d6a9f"></span>Self-Regulation Domain</span>
+      <span><span class="legend-dot" style="background:#e67e22"></span>Empathy Domain</span>
+    </div>
+  </div>
+
+  <!-- Youth subscores by school -->
+  <div class="card" style="margin-bottom:24px;">
+    <h3>Youth Experience Sub-scores by School (Scale: 1 = Not at all, 3 = A little, 5 = Very)</h3>
+    <canvas id="barYouth" style="max-height:280px;"></canvas>
+    <div class="legend-row" style="margin-top:10px;">
+      <span><span class="legend-dot" style="background:#27ae60"></span>Feels Safe</span>
+      <span><span class="legend-dot" style="background:#2d6a9f"></span>Feels Included</span>
+      <span><span class="legend-dot" style="background:#f39c12"></span>Has Fun</span>
+    </div>
+  </div>
+
+  <!-- School data table -->
+  <h2 class="section-title">School-Level Data (Overlapping Schools)</h2>
+  <div class="card" style="overflow-x:auto; margin-bottom:28px;">
+    <table class="school-table" id="schoolTable"></table>
+  </div>
+
+  <div class="note-box">
+    <strong>Methodological notes:</strong> Youth survey uses a 3-point scale (1 = Not at all, 3 = A little, 5 = Very); coach survey uses a 5-point Likert (1 = Never → 5 = Always). School-level correlations based on 12 schools with data in both surveys. The minimum correlation needed for statistical significance at n=12 is r ≈ 0.576 (two-tailed, p&lt;.05). Perkins Bass has only 3 YES respondents; interpret with caution. "Youth % Recommend" is based on the binary yes/no question "Would you recommend the soccer program to a friend?"
+  </div>
+
+  <footer>FY26 Soccer Program &bull; Urban Initiatives &bull; Analysis: Coach-Youth Experience Connection</footer>
+</div>
+
+<script>
+const SCHOOLS    = ["Brennemann", "Clay", "Gunsaulus", "McDade", "Monarcas", "Morton", "New Field", "Nixon", "Nobel", "Perkins Bass", "Piccolo", "Ward"];
+const YES_C      = [4.529, 4.833, 4.533, 4.569, 4.459, 4.25, 4.649, 4.657, 4.667, 4.556, 4.46, 4.689];
+const CCH_C      = [3.912, 4.683, 4.376, 3.638, 3.944, 4.552, 3.962, 4.413, 4.608, 3.63, 4.611, 4.731];
+const YES_S      = [4.294, 5.0, 4.8, 4.176, 4.676, 4.25, 4.579, 4.697, 4.833, 5.0, 4.429, 4.667];
+const YES_I      = [4.412, 4.5, 3.8, 4.529, 3.973, 4.25, 4.368, 4.394, 4.167, 4.333, 4.333, 4.467];
+const YES_F      = [4.882, 5.0, 5.0, 5.0, 4.73, 4.25, 5.0, 4.879, 5.0, 4.333, 4.619, 4.933];
+const PCT_REC    = [100.0, 100.0, 100.0, 88.2, 100.0, 100.0, 89.5, 100.0, 100.0, 100.0, 100.0, 96.7];
+const CCH_SOC    = [3.908, 4.737, 4.394, 3.602, 4.094, 4.612, 3.972, 4.441, 4.449, 3.562, 4.688, 4.647];
+const CCH_SR     = [4.053, 4.76, 4.446, 3.971, 3.964, 4.627, 3.925, 4.373, 4.708, 3.754, 4.618, 4.754];
+const CCH_EMP    = [3.779, 4.52, 4.277, 3.362, 3.686, 4.38, 3.984, 4.41, 4.754, 3.554, 4.482, 4.838];
+const IC_LABELS  = ["Shares ideas with group (Q14)", "Feels bad for others (Q16)", "Compliments others (Q18)", "Works hard to improve skills (Q11)", "Willing to try new things (Q12)", "Gets along w/ different students (Q7)", "Listens to others feelings (Q6)", "Stays positive when things go wrong (Q9)", "Includes left-out students (Q8)", "Aware of moods affecting others (Q17)", "Shares tasks & responsibility (Q5)", "Supports/helps others (Q4)", "Positive attitude toward self (Q13)", "Identifies/names emotions (Q15)", "Notices emotions before acting (Q10)", "Does not start fights (Q1)", "Treats others with respect (Q2)", "Does not tease/bully - reversed (Q3)"];
+const IC_R       = [0.408, 0.393, 0.34, 0.286, 0.244, 0.22, 0.204, 0.188, 0.173, 0.168, 0.157, 0.154, 0.146, 0.017, -0.025, -0.076, -0.078, -0.127];
+const IC_DOMAIN  = ["Empathy", "Empathy", "Empathy", "Self-Reg", "Self-Reg", "Social", "Social", "Self-Reg", "Social", "Empathy", "Social", "Social", "Self-Reg", "Empathy", "Self-Reg", "Social", "Social", "Social"];
+const YES_N      = [17, 12, 10, 17, 37, 8, 19, 33, 12, 3, 21, 30];
+const CCH_N      = [19, 10, 13, 21, 28, 20, 40, 20, 13, 14, 22, 13];
+const PCT_REC_ALL = [100.0, 100.0, 100.0, 88.2, 100.0, 100.0, 89.5, 100.0, 100.0, 100.0, 100.0, 96.7];
+
+const domainColor = {
+  'Social': '#27ae60',
+  'Self-Reg': '#2d6a9f',
+  'Empathy': '#e67e22'
+};
+
+// Scatter: coach composite vs YES composite
+new Chart(document.getElementById('scatterMain'), {
+  type: 'scatter',
+  data: {
+    datasets: [{
+      label: 'Schools',
+      data: SCHOOLS.map((s,i) => ({ x: CCH_C[i], y: YES_C[i], label: s })),
+      backgroundColor: '#2d6a9f',
+      pointRadius: 8,
+      pointHoverRadius: 10,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      tooltip: {
+        callbacks: {
+          label: ctx => {
+            const pt = ctx.raw;
+            return [pt.label, 'Coach SEL: ' + pt.x.toFixed(2), 'Youth Exp: ' + pt.y.toFixed(2)];
+          }
+        }
+      },
+      legend: { display: false },
+    },
+    scales: {
+      x: { title: { display: true, text: 'Coach SEL Composite (1–5)' }, min: 3.4, max: 5.0 },
+      y: { title: { display: true, text: 'Youth Experience Composite (1–5)' }, min: 4.0, max: 5.1 }
+    }
+  }
+});
+
+// Scatter: coach social vs % recommend
+new Chart(document.getElementById('scatterRec'), {
+  type: 'scatter',
+  data: {
+    datasets: [{
+      label: 'Schools',
+      data: SCHOOLS.map((s,i) => ({ x: CCH_SOC[i], y: PCT_REC_ALL[i], label: s })),
+      backgroundColor: '#8e44ad',
+      pointRadius: 8,
+      pointHoverRadius: 10,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      tooltip: {
+        callbacks: {
+          label: ctx => {
+            const pt = ctx.raw;
+            return [pt.label, 'Coach Social: ' + pt.x.toFixed(2), '% Recommend: ' + pt.y.toFixed(1) + '%'];
+          }
+        }
+      },
+      legend: { display: false },
+    },
+    scales: {
+      x: { title: { display: true, text: 'Coach Social Skills (1–5)' }, min: 3.4, max: 5.0 },
+      y: { title: { display: true, text: '% Would Recommend' }, min: 80, max: 105 }
+    }
+  }
+});
+
+// Bar: school comparison
+new Chart(document.getElementById('barSchools'), {
+  type: 'bar',
+  data: {
+    labels: SCHOOLS,
+    datasets: [
+      { label: 'Coach SEL Composite', data: CCH_C, backgroundColor: '#e67e22cc', borderRadius: 4 },
+      { label: 'Youth Experience Composite', data: YES_C, backgroundColor: '#27ae60cc', borderRadius: 4 }
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks: { font: { size: 11 } } },
+      y: { min: 3.2, max: 5.1, title: { display: true, text: 'Mean Score (1–5)' } }
+    }
+  }
+});
+
+// Item correlation bar
+new Chart(document.getElementById('itemCorr'), {
+  type: 'bar',
+  data: {
+    labels: IC_LABELS,
+    datasets: [{
+      label: 'Pearson r',
+      data: IC_R,
+      backgroundColor: IC_DOMAIN.map(d => domainColor[d] || '#999'),
+      borderRadius: 4,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: ctx => {
+            const i = ctx.dataIndex;
+            return 'r = ' + IC_R[i].toFixed(3) + ' (' + IC_DOMAIN[i] + ')';
+          }
+        }
+      }
+    },
+    scales: {
+      x: { title: { display: true, text: 'Pearson r (correlation with Youth Experience Composite)' }, min: -0.3, max: 0.55 },
+      y: { ticks: { font: { size: 11 } } }
+    }
+  }
+});
+
+// Youth subscores by school
+new Chart(document.getElementById('barYouth'), {
+  type: 'bar',
+  data: {
+    labels: SCHOOLS,
+    datasets: [
+      { label: 'Feels Safe',    data: YES_S, backgroundColor: '#27ae60cc', borderRadius: 3 },
+      { label: 'Feels Included',data: YES_I, backgroundColor: '#2d6a9fcc', borderRadius: 3 },
+      { label: 'Has Fun',       data: YES_F, backgroundColor: '#f39c12cc', borderRadius: 3 },
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks: { font: { size: 11 } } },
+      y: { min: 3.0, max: 5.4, title: { display: true, text: 'Mean Score (1/3/5 scale)' } }
+    }
+  }
+});
+
+// School table
+const tbl = document.getElementById('schoolTable');
+const cols = ['School','Youth n','Coach n','Youth Safe','Youth Included','Youth Fun','% Recommend','Coach Composite','Coach Social','Coach Empathy'];
+let hdr = '<tr>' + cols.map(c => '<th>' + c + '</th>').join('') + '</tr>';
+tbl.innerHTML = hdr;
+
+SCHOOLS.forEach((s,i) => {
+  const cr  = CCH_C[i];
+  const yr  = YES_C[i];
+  const badgeCls = cr >= 4.5 ? 'badge-hi' : cr >= 4.0 ? 'badge-med' : 'badge-lo';
+  const row = [
+    s,
+    YES_N[i], CCH_N[i],
+    YES_S[i].toFixed(2), YES_I[i].toFixed(2), YES_F[i].toFixed(2),
+    PCT_REC_ALL[i].toFixed(1) + '%',
+    '<span class="badge ' + badgeCls + '">' + cr.toFixed(2) + '</span>',
+    CCH_SOC[i].toFixed(2),
+    CCH_EMP[i].toFixed(2)
+  ];
+  tbl.innerHTML += '<tr>' + row.map(v => '<td>' + v + '</td>').join('') + '</tr>';
+});
+</script>
+</body>
+</html>

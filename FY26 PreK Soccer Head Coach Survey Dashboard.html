@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FY26 PreK Soccer — Head Coach Survey Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --green: #2e7d32; --green-mid: #388e3c; --green-light: #a5d6a7; --green-pale: #e8f5e9;
+  --blue: #1565c0; --blue-pale: #e3f2fd;
+  --orange: #e65100; --orange-pale: #fff3e0;
+  --purple: #6a1b9a; --purple-pale: #f3e5f5;
+  --red: #c62828; --red-pale: #ffebee;
+  --gray: #546e7a; --gray-light: #eceff1; --bg: #f4f6f9; --card: #fff; --text: #212121; --text-light: #616161; --border: #e0e0e0;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+
+header { background: var(--green); color: white; padding: 18px 32px; display: flex; align-items: center; justify-content: space-between; }
+header h1 { font-size: 1.2rem; font-weight: 700; }
+header p { font-size: 0.82rem; opacity: 0.85; margin-top: 2px; }
+.badge { background: rgba(255,255,255,0.2); border-radius: 20px; padding: 4px 12px; font-size: 0.75rem; font-weight: 600; }
+.badge.active-filter { background: rgba(255,255,255,0.4); border: 1px solid rgba(255,255,255,0.6); }
+
+/* Section nav */
+.section-nav { display: flex; align-items: center; background: white; border-bottom: 2px solid var(--border); padding: 0 24px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 6px rgba(0,0,0,.07); gap: 8px; }
+.section-btn { padding: 14px 22px; border: none; background: none; cursor: pointer; font-size: 0.85rem; font-weight: 600; color: var(--gray); border-bottom: 3px solid transparent; margin-bottom: -2px; transition: all 0.2s; flex-shrink: 0; }
+.section-btn.active { color: var(--green); border-bottom-color: var(--green); }
+.section-btn:hover:not(.active) { color: var(--text); }
+
+/* School filter */
+.nav-spacer { flex: 1; }
+.filter-wrap { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
+.filter-label { font-size: 0.75rem; font-weight: 600; color: var(--text-light); text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; }
+#schoolFilter {
+  padding: 6px 10px; border: 1.5px solid var(--border); border-radius: 6px;
+  font-size: 0.8rem; color: var(--text); background: var(--bg); cursor: pointer;
+  font-family: inherit; outline: none; min-width: 140px;
+}
+#schoolFilter:focus { border-color: var(--green); }
+#schoolFilter.filtered { border-color: var(--green); background: var(--green-pale); color: var(--green); font-weight: 600; }
+
+.section { display: none; }
+.section.active { display: block; }
+
+.container { max-width: 1200px; margin: 0 auto; padding: 24px 20px; }
+
+/* Cards */
+.card { background: var(--card); border-radius: 10px; padding: 20px 22px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.card h2 { font-size: 0.93rem; font-weight: 700; margin-bottom: 14px; border-bottom: 2px solid var(--green-pale); padding-bottom: 8px; }
+.card h2 .sub { font-weight: 400; color: var(--text-light); font-size: 0.78rem; }
+
+/* Grids */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; margin-bottom: 18px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+@media (max-width: 900px) { .grid-2,.grid-3,.grid-4 { grid-template-columns: 1fr; } }
+
+/* KPI */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); gap: 14px; margin-bottom: 18px; }
+.kpi { background: var(--card); border-radius: 10px; padding: 16px 18px; border-left: 4px solid var(--green); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.kpi.blue { border-left-color: var(--blue); }
+.kpi.orange { border-left-color: var(--orange); }
+.kpi.purple { border-left-color: var(--purple); }
+.kpi-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-light); margin-bottom: 5px; }
+.kpi-value { font-size: 2rem; font-weight: 800; line-height: 1; }
+.kpi-value.green { color: var(--green); }
+.kpi-value.blue { color: var(--blue); }
+.kpi-value.orange { color: var(--orange); }
+.kpi-value.purple { color: var(--purple); }
+.kpi-sub { font-size: 0.72rem; color: var(--text-light); margin-top: 3px; }
+
+/* Score bars */
+.score-item { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+.score-label { flex: 0 0 210px; font-size: 0.76rem; color: var(--text); line-height: 1.3; }
+.score-bar-wrap { flex: 1; height: 16px; background: #f0f0f0; border-radius: 8px; overflow: hidden; }
+.score-bar-fill { height: 100%; border-radius: 8px; }
+.score-bar-fill.green { background: var(--green); }
+.score-bar-fill.blue { background: var(--blue); }
+.score-bar-fill.orange { background: var(--orange); }
+.score-bar-fill.red-bar { background: #ef5350; }
+.score-num { font-size: 0.8rem; font-weight: 700; min-width: 32px; text-align: right; }
+.reversed-tag { font-size: 0.62rem; color: var(--orange); background: var(--orange-pale); border-radius: 6px; padding: 1px 5px; margin-left: 3px; }
+
+/* Delta bars */
+.delta-item { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.delta-label { flex: 0 0 200px; font-size: 0.76rem; line-height: 1.3; }
+.delta-bars { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.delta-row { display: flex; align-items: center; gap: 6px; }
+.delta-period { font-size: 0.66rem; font-weight: 700; width: 28px; color: var(--text-light); }
+.delta-bar-wrap { flex: 1; height: 12px; background: #f0f0f0; border-radius: 6px; overflow: hidden; }
+.delta-bar-pre { height: 100%; border-radius: 6px; background: #90A4AE; }
+.delta-bar-post { height: 100%; border-radius: 6px; background: var(--green); }
+.delta-bar-post.unfav { background: #ef9a9a; }
+.delta-num { font-size: 0.75rem; font-weight: 700; min-width: 28px; text-align: right; }
+.delta-badge { font-size: 0.7rem; font-weight: 700; padding: 1px 7px; border-radius: 10px; min-width: 44px; text-align: center; }
+.delta-badge.up { background: var(--green-pale); color: var(--green); }
+.delta-badge.down { background: var(--red-pale); color: var(--red); }
+.delta-badge.flat { background: var(--gray-light); color: var(--gray); }
+.delta-legend { display: flex; gap: 14px; margin-bottom: 12px; font-size: 0.72rem; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+
+/* Quote cards */
+.quote-grid { display: flex; flex-direction: column; gap: 10px; }
+.quote-item { background: #fafafa; border-left: 3px solid var(--green-light); padding: 10px 14px; border-radius: 0 6px 6px 0; font-size: 0.79rem; font-style: italic; line-height: 1.5; }
+.quote-item .attr { font-size: 0.68rem; color: var(--text-light); margin-top: 4px; font-style: normal; font-weight: 600; }
+
+/* Theme cards */
+.theme-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.theme-item { border-left: 4px solid var(--green); background: var(--green-pale); border-radius: 0 8px 8px 0; padding: 10px 14px; }
+.theme-item.orange { border-left-color: var(--orange); background: var(--orange-pale); }
+.theme-item.blue { border-left-color: var(--blue); background: var(--blue-pale); }
+.theme-item.purple { border-left-color: var(--purple); background: var(--purple-pale); }
+.theme-title { font-size: 0.81rem; font-weight: 700; margin-bottom: 4px; }
+.theme-desc { font-size: 0.73rem; color: var(--text-light); line-height: 1.45; }
+
+/* Skills bar */
+.skill-item { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.skill-label { flex: 0 0 190px; font-size: 0.76rem; }
+.skill-bar-wrap { flex: 1; height: 14px; background: #f0f0f0; border-radius: 7px; overflow: hidden; }
+.skill-bar-fill { height: 100%; border-radius: 7px; background: var(--blue); }
+.skill-num { font-size: 0.76rem; font-weight: 700; min-width: 50px; text-align: right; color: var(--text-light); }
+
+/* Callout */
+.callout { background: var(--green-pale); border-left: 4px solid var(--green); border-radius: 0 8px 8px 0; padding: 12px 16px; margin-bottom: 14px; font-size: 0.8rem; }
+.callout.orange { background: var(--orange-pale); border-left-color: var(--orange); }
+.callout.blue { background: var(--blue-pale); border-left-color: var(--blue); }
+.callout.gray { background: #f5f5f5; border-left-color: #90A4AE; }
+
+.no-data { text-align: center; padding: 40px 20px; color: var(--text-light); font-size: 0.85rem; }
+.no-data strong { display: block; font-size: 1rem; margin-bottom: 6px; color: var(--text); }
+
+.section-label { font-size: 0.67rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-light); margin-bottom: 8px; }
+.spacer { height: 18px; }
+
+footer { text-align: center; padding: 14px; font-size: 0.7rem; color: var(--text-light); border-top: 1px solid var(--border); margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>FY26 PreK Soccer — Head Coach Student Survey</h1>
+    <p>Urban Initiatives · Social-Emotional Learning Assessment</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+    <span class="badge" id="header-badge-pre">Pre n=41</span>
+    <span class="badge" id="header-badge-post">Post n=54</span>
+    <span class="badge" id="header-badge-matched">Matched n=15</span>
+  </div>
+</header>
+
+<div class="section-nav">
+  <button class="section-btn active" onclick="showSection('pre')">📋 Pretest</button>
+  <button class="section-btn" onclick="showSection('post')">📊 Posttest</button>
+  <button class="section-btn" onclick="showSection('matched')">🔗 Matched Pre/Post</button>
+  <div class="nav-spacer"></div>
+  <div class="filter-wrap">
+    <span class="filter-label">🏫 School</span>
+    <select id="schoolFilter" onchange="applyFilter(this.value)">
+      <option value="All">All Schools</option>
+      <option value="Catalpa">Catalpa</option>
+      <option value="Morton">Morton</option>
+      <option value="Ward">Ward</option>
+    </select>
+  </div>
+</div>
+
+<!-- ===================== SECTION 1: PRE ===================== -->
+<div id="section-pre" class="section active">
+<div class="container">
+
+  <div class="kpi-grid" id="pre-kpis"></div>
+
+  <div class="callout">
+    <strong>About the Pretest:</strong> Head coaches rated each student on 14 SEL behaviors at the start of the FY26 season (December 2025). Scale: 1=Never · 2=Rarely · 3=Sometimes · 4=Often · 5=Always. Items 2 and 5 are negatively worded — lower scores indicate better behavior for those items.
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2>Pretest Item Means <span class="sub" id="pre-bars-sub">— Positive items (out of 5)</span></h2>
+      <div id="pre-positive-bars"></div>
+    </div>
+    <div class="card">
+      <h2>Reversed Items <span class="sub">— Lower score = better behavior</span></h2>
+      <div style="margin-bottom:16px;">
+        <div class="section-label">Q2 · This child hurts others with their actions or words</div>
+        <canvas id="preQ2Chart" height="100"></canvas>
+      </div>
+      <div>
+        <div class="section-label">Q5 · This child fights with other children</div>
+        <canvas id="preQ5Chart" height="100"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:18px;">
+    <h2>Pretest Response Distribution <span class="sub">— All 14 items</span></h2>
+    <canvas id="preStackedChart" height="200"></canvas>
+  </div>
+
+  <div class="grid-2" id="pre-obs-grid">
+    <div class="card">
+      <h2>Top 3 Items at Pretest</h2>
+      <div id="pre-top3"></div>
+    </div>
+    <div class="card">
+      <h2>Bottom 3 Items at Pretest</h2>
+      <div id="pre-bot3"></div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<!-- ===================== SECTION 2: POST ===================== -->
+<div id="section-post" class="section">
+<div class="container">
+
+  <div class="kpi-grid" id="post-kpis"></div>
+
+  <div class="callout">
+    <strong>About the Posttest:</strong> Head coaches rated each student on 14 SEL behaviors at the end of the FY26 season (June 2026). Note: the posttest cohort is a different and larger group than the pretest — direct comparison of means should be interpreted with caution.
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2>Posttest Item Means <span class="sub" id="post-bars-sub">— Positive items (out of 5)</span></h2>
+      <div id="post-positive-bars"></div>
+    </div>
+    <div class="card">
+      <h2>Posttest Response Distribution <span class="sub">— All 14 items</span></h2>
+      <canvas id="postStackedChart" height="300"></canvas>
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:18px;">
+    <div class="card">
+      <h2>Q17 — Program Outcomes <span class="sub">— "I believe this student…" (n=54, all schools)</span></h2>
+      <canvas id="outcomesChart" height="160"></canvas>
+    </div>
+    <div class="card">
+      <h2>Q18 — SEL Skills Improved <span class="sub">— Coach-identified, multi-select (n=54, all schools)</span></h2>
+      <div id="skills-bars"></div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:18px;">
+    <div class="card">
+      <h2>Q15 — Greatest Student Strengths <span class="sub">— Qualitative themes</span></h2>
+      <div class="theme-grid">
+        <div class="theme-item"><div class="theme-title">💪 Self-Confidence</div><div class="theme-desc">Most frequently cited. Coaches highlight students who believe in their abilities, jump in with more skilled players, and show pride in their growth.</div></div>
+        <div class="theme-item"><div class="theme-title">🤝 Teamwork</div><div class="theme-desc">"Team work," "great team player," "plays with everyone without a problem." Many students show strong prosocial orientation from the start.</div></div>
+        <div class="theme-item blue"><div class="theme-title">😊 Empathy &amp; Kindness</div><div class="theme-desc">"Jordan always comforted teammates having a bad day." "She can easily identify the feelings of others." Emotional attunement cited frequently.</div></div>
+        <div class="theme-item blue"><div class="theme-title">🏃 Perseverance</div><div class="theme-desc">"Never gives up," "good teammate and doesn't give up," "keeps trying." Grit under challenge is a consistent theme.</div></div>
+        <div class="theme-item orange"><div class="theme-title">🎯 Identifying Emotions</div><div class="theme-desc">Coaches recognize students who can name and express what they're feeling — a core SEL capacity for Pre-K learners.</div></div>
+        <div class="theme-item orange"><div class="theme-title">🌟 Leadership</div><div class="theme-desc">"He wants to help others, great leadership skills." "Good leader and doesn't give up." Student leadership noted even at Pre-K level.</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Q16 — Biggest Areas of Improvement <span class="sub">— Qualitative themes</span></h2>
+      <div class="theme-grid">
+        <div class="theme-item"><div class="theme-title">📈 Confidence Growth</div><div class="theme-desc">"Her confidence grew." "She had no problem jumping in to play with the more skilled players." Movement from shy/hesitant to confident and participatory.</div></div>
+        <div class="theme-item"><div class="theme-title">🧘 Emotional Regulation</div><div class="theme-desc">"Hasn't had a breakdown for an entire season." Five-finger breathing and balloon breathing cited as tools coaches used. Managing emotions under pressure.</div></div>
+        <div class="theme-item blue"><div class="theme-title">🤲 Helping &amp; Leadership</div><div class="theme-desc">"Teaching his teammates skills." "Took on a great leadership role." Students who started by standing out shifted to lifting others.</div></div>
+        <div class="theme-item blue"><div class="theme-title">👥 Social Opening</div><div class="theme-desc">"Began to come out of his shell." "Finding new friendships outside of her normal ones." Expansion of social comfort zone across the season.</div></div>
+        <div class="theme-item orange"><div class="theme-title">⏳ Patience</div><div class="theme-desc">"Improved his ability to be patient with peers." "Patience with himself." Handling frustration and waiting cited as key growth areas.</div></div>
+        <div class="theme-item orange"><div class="theme-title">🔄 Attitude Shift</div><div class="theme-desc">"Axel would voice he didn't want to be in soccer at every practice. Towards the end of the year he was the first to want to help me set up the games."</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:18px;">
+    <h2>Q16 — Coach Voices on Student Growth</h2>
+    <div class="quote-grid">
+      <div class="quote-item">"Emmett has come a long way. At the beginning of the school year he would break down and cry when losing in scrimmages. We've worked on five finger breathing and balloon breathing exercises and he hasn't had a breakdown for an entire season." <div class="attr">— Head Coach</div></div>
+      <div class="quote-item">"Teddy is more advanced skill-wise than most of the team. At the beginning of the year he would like to show off his abilities and breeze past the less advanced players. By the end of the season he became more helpful—teaching his teammates skills and helping others improve their morale." <div class="attr">— Head Coach</div></div>
+      <div class="quote-item">"Sanaii made a jump from the previous season where she showed little confidence in her abilities to dribble with the ball to being more confident and wanting to demonstrate her improvement during our skill sessions." <div class="attr">— Head Coach</div></div>
+      <div class="quote-item">"Frances mostly stuck close to her friend from class during the fall season, but she opened up a lot more during the Spring season and became more bubbly with other players she initially didn't know as well." <div class="attr">— Head Coach</div></div>
+      <div class="quote-item">"Axel would voice at every single practice that he did not want to be in soccer. Towards the end of the year he was the first to want to help me set up the games. His attitude completely changed from the beginning of the year." <div class="attr">— Head Coach</div></div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<!-- ===================== SECTION 3: MATCHED ===================== -->
+<div id="section-matched" class="section">
+<div class="container">
+
+  <div id="matched-content"></div>
+
+</div>
+</div>
+
+<footer>Urban Initiatives · FY26 PreK Soccer Head Coach Survey · Pre n=41 · Post n=54 · Matched n=15 · June 2026</footer>
+
+<script>
+// ===== DATA =====
+
+const Q_FULL = [
+  'Q1: Plays well with others','Q2: Hurts others (R)','Q3: Helps other children',
+  'Q4: Listens to others','Q5: Fights with others (R)','Q6: Accepts another choice',
+  'Q7: Can calm themselves down','Q8: Shows patience','Q9: Keeps trying when unsuccessful',
+  'Q10: Shows confidence','Q11: Interested in learning','Q12: Identifies/names emotions',
+  'Q13: Feels bad for others','Q14: Encourages teammates'
+];
+const Q_SHORT = [
+  'Plays well with others','Hurts others','Helps other children','Listens to others',
+  'Fights with others','Accepts alternative choices','Can calm themselves down','Shows patience',
+  'Keeps trying / perseverance','Shows confidence','Interest in learning',
+  'Identifies & names emotions','Shows empathy for others','Encourages teammates'
+];
+const Q_REV = [false,true,false,false,true,false,false,false,false,false,false,false,false,false];
+
+const SCHOOLS = {
+  pre: {
+    All:     { n:41, means:[4.10,1.39,3.80,3.95,1.55,3.95,3.80,3.83,3.92,3.98,4.20,4.29,4.10,3.78] },
+    Catalpa: { n:16, means:[3.94,1.81,3.50,3.73,1.93,3.81,3.50,3.69,3.69,3.94,4.44,4.62,4.38,3.62] },
+    Morton:  { n:8,  means:[4.25,1.25,3.12,3.62,1.50,3.75,3.88,3.62,3.62,3.38,3.75,3.75,3.38,3.12] },
+    Ward:    { n:17, means:[4.18,1.06,4.41,4.29,1.24,4.18,4.06,4.06,4.31,4.29,4.18,4.24,4.18,4.24] }
+  },
+  post: {
+    All:      { n:54, means:[4.44,1.67,4.00,4.19,1.85,4.20,4.13,4.19,4.44,4.31,4.57,4.47,3.93,4.09] },
+    Catalpa:  { n:13, means:[4.54,1.69,4.15,4.15,2.00,4.23,4.15,4.23,4.69,4.54,4.62,4.69,4.62,4.33] },
+    Clay:     { n:4,  means:[4.75,1.25,4.00,4.00,1.50,4.25,4.75,4.50,4.50,4.75,4.75,5.00,4.25,4.25] },
+    Hendricks:{ n:9,  means:[4.44,1.56,4.44,4.11,2.11,4.33,4.11,4.33,4.22,4.11,4.33,4.78,3.56,4.67] },
+    Morton:   { n:12, means:[4.25,1.75,3.58,4.00,2.08,4.17,4.17,3.67,4.17,4.00,4.25,4.08,4.17,3.58] },
+    Piccolo:  { n:15, means:[4.40,1.73,3.87,4.40,1.43,4.07,3.87,4.33,4.53,4.33,4.87,4.27,3.33,3.93] }
+  },
+  matched: {
+    All: { n:15, data:[
+      {pre:4.13,post:4.40},{pre:1.53,post:1.60},{pre:3.33,post:3.80},{pre:3.60,post:4.13},
+      {pre:1.64,post:2.13},{pre:3.80,post:4.00},{pre:3.73,post:4.00},{pre:3.73,post:3.80},
+      {pre:3.87,post:4.27},{pre:3.80,post:4.33},{pre:4.20,post:4.47},{pre:4.27,post:4.40},
+      {pre:3.87,post:4.47},{pre:3.40,post:3.93}
+    ]},
+    Catalpa: { n:7, data:[
+      {pre:4.00,post:4.57},{pre:1.86,post:1.71},{pre:3.57,post:4.00},{pre:3.57,post:4.00},
+      {pre:1.83,post:2.29},{pre:3.86,post:4.00},{pre:3.57,post:3.86},{pre:3.86,post:4.00},
+      {pre:4.14,post:4.57},{pre:4.29,post:4.71},{pre:4.71,post:4.71},{pre:4.86,post:4.71},
+      {pre:4.43,post:4.57},{pre:3.71,post:4.33}
+    ]},
+    Morton: { n:8, data:[
+      {pre:4.25,post:4.25},{pre:1.25,post:1.50},{pre:3.12,post:3.62},{pre:3.62,post:4.25},
+      {pre:1.50,post:2.00},{pre:3.75,post:4.00},{pre:3.88,post:4.12},{pre:3.62,post:3.62},
+      {pre:3.62,post:4.00},{pre:3.38,post:4.00},{pre:3.75,post:4.25},{pre:3.75,post:4.12},
+      {pre:3.38,post:4.38},{pre:3.12,post:3.62}
+    ]}
+  }
+};
+
+// Response distributions: [14 items] each {Never,Rarely,Sometimes,Often,Always}
+const DISTS = {
+  pre: {
+    All:     [{Never:1,Rarely:0,Sometimes:5,Often:23,Always:12},{Never:27,Rarely:12,Sometimes:2,Often:0,Always:0},{Never:0,Rarely:1,Sometimes:16,Often:14,Always:10},{Never:0,Rarely:1,Sometimes:10,Often:19,Always:10},{Never:24,Rarely:12,Sometimes:3,Often:0,Always:1},{Never:0,Rarely:0,Sometimes:9,Often:25,Always:7},{Never:0,Rarely:0,Sometimes:15,Often:19,Always:7},{Never:0,Rarely:1,Sometimes:12,Often:20,Always:7},{Never:0,Rarely:1,Sometimes:9,Often:22,Always:8},{Never:0,Rarely:1,Sometimes:9,Often:21,Always:10},{Never:0,Rarely:0,Sometimes:8,Often:17,Always:16},{Never:0,Rarely:0,Sometimes:4,Often:21,Always:16},{Never:0,Rarely:0,Sometimes:8,Often:21,Always:12},{Never:0,Rarely:3,Sometimes:10,Often:21,Always:7}],
+    Catalpa: [{Never:1,Rarely:0,Sometimes:4,Often:8,Always:3},{Never:5,Rarely:7,Sometimes:2,Often:0,Always:0},{Never:0,Rarely:1,Sometimes:9,Often:3,Always:3},{Never:0,Rarely:1,Sometimes:5,Often:8,Always:2},{Never:4,Rarely:7,Sometimes:3,Often:0,Always:1},{Never:0,Rarely:0,Sometimes:5,Often:9,Always:2},{Never:0,Rarely:0,Sometimes:9,Often:6,Always:1},{Never:0,Rarely:1,Sometimes:6,Often:7,Always:2},{Never:0,Rarely:1,Sometimes:6,Often:7,Always:2},{Never:0,Rarely:1,Sometimes:5,Often:8,Always:2},{Never:0,Rarely:0,Sometimes:2,Often:5,Always:9},{Never:0,Rarely:0,Sometimes:0,Often:6,Always:10},{Never:0,Rarely:0,Sometimes:2,Often:6,Always:8},{Never:0,Rarely:2,Sometimes:5,Often:8,Always:1}],
+    Morton:  [{Never:0,Rarely:0,Sometimes:1,Often:4,Always:3},{Never:7,Rarely:1,Sometimes:0,Often:0,Always:0},{Never:0,Rarely:0,Sometimes:7,Often:1,Always:0},{Never:0,Rarely:0,Sometimes:4,Often:4,Always:0},{Never:6,Rarely:2,Sometimes:0,Often:0,Always:0},{Never:0,Rarely:0,Sometimes:3,Often:4,Always:1},{Never:0,Rarely:0,Sometimes:2,Often:5,Always:1},{Never:0,Rarely:0,Sometimes:4,Often:4,Always:0},{Never:0,Rarely:0,Sometimes:4,Often:4,Always:0},{Never:0,Rarely:0,Sometimes:6,Often:2,Always:0},{Never:0,Rarely:0,Sometimes:4,Often:4,Always:0},{Never:0,Rarely:0,Sometimes:4,Often:4,Always:0},{Never:0,Rarely:0,Sometimes:6,Often:2,Always:0},{Never:0,Rarely:1,Sometimes:5,Often:2,Always:0}],
+    Ward:    [{Never:0,Rarely:0,Sometimes:0,Often:11,Always:6},{Never:15,Rarely:2,Sometimes:0,Often:0,Always:0},{Never:0,Rarely:0,Sometimes:0,Often:10,Always:7},{Never:0,Rarely:0,Sometimes:1,Often:7,Always:8},{Never:14,Rarely:3,Sometimes:0,Often:0,Always:0},{Never:0,Rarely:0,Sometimes:1,Often:12,Always:4},{Never:0,Rarely:0,Sometimes:4,Often:8,Always:5},{Never:0,Rarely:0,Sometimes:2,Often:9,Always:5},{Never:0,Rarely:0,Sometimes:0,Often:11,Always:6},{Never:0,Rarely:0,Sometimes:0,Often:9,Always:8},{Never:0,Rarely:0,Sometimes:2,Often:8,Always:7},{Never:0,Rarely:0,Sometimes:0,Often:11,Always:6},{Never:0,Rarely:0,Sometimes:0,Often:11,Always:6},{Never:0,Rarely:0,Sometimes:0,Often:11,Always:6}]
+  },
+  post: {
+    All:      [{Never:0,Rarely:0,Sometimes:6,Often:21,Always:27},{Never:34,Rarely:13,Sometimes:4,Often:2,Always:1},{Never:0,Rarely:2,Sometimes:14,Often:22,Always:16},{Never:0,Rarely:1,Sometimes:7,Often:28,Always:18},{Never:26,Rarely:17,Sometimes:7,Often:2,Always:1},{Never:0,Rarely:1,Sometimes:10,Often:23,Always:20},{Never:0,Rarely:2,Sometimes:10,Often:19,Always:23},{Never:0,Rarely:2,Sometimes:9,Often:23,Always:20},{Never:0,Rarely:0,Sometimes:5,Often:22,Always:27},{Never:0,Rarely:2,Sometimes:6,Often:20,Always:26},{Never:0,Rarely:1,Sometimes:4,Often:17,Always:32},{Never:0,Rarely:2,Sometimes:5,Often:19,Always:27},{Never:1,Rarely:2,Sometimes:14,Often:18,Always:19},{Never:0,Rarely:3,Sometimes:11,Often:22,Always:17}],
+    Catalpa:  [{Never:0,Rarely:0,Sometimes:1,Often:4,Always:8},{Never:8,Rarely:4,Sometimes:0,Often:1,Always:0},{Never:0,Rarely:0,Sometimes:3,Often:6,Always:4},{Never:0,Rarely:0,Sometimes:3,Often:6,Always:4},{Never:4,Rarely:5,Sometimes:3,Often:1,Always:0},{Never:0,Rarely:0,Sometimes:2,Often:6,Always:5},{Never:0,Rarely:1,Sometimes:2,Often:5,Always:5},{Never:0,Rarely:1,Sometimes:2,Often:5,Always:5},{Never:0,Rarely:0,Sometimes:0,Often:4,Always:9},{Never:0,Rarely:0,Sometimes:1,Often:4,Always:8},{Never:0,Rarely:0,Sometimes:0,Often:5,Always:8},{Never:0,Rarely:0,Sometimes:0,Often:4,Always:9},{Never:0,Rarely:0,Sometimes:1,Often:2,Always:10},{Never:0,Rarely:1,Sometimes:2,Often:4,Always:6}],
+    Clay:     [{Never:0,Rarely:0,Sometimes:0,Often:1,Always:3},{Never:3,Rarely:1,Sometimes:0,Often:0,Always:0},{Never:0,Rarely:0,Sometimes:1,Often:2,Always:1},{Never:0,Rarely:0,Sometimes:1,Often:2,Always:1},{Never:2,Rarely:2,Sometimes:0,Often:0,Always:0},{Never:0,Rarely:0,Sometimes:0,Often:3,Always:1},{Never:0,Rarely:0,Sometimes:0,Often:1,Always:3},{Never:0,Rarely:0,Sometimes:0,Often:2,Always:2},{Never:0,Rarely:0,Sometimes:0,Often:2,Always:2},{Never:0,Rarely:0,Sometimes:0,Often:1,Always:3},{Never:0,Rarely:0,Sometimes:0,Often:1,Always:3},{Never:0,Rarely:0,Sometimes:0,Often:0,Always:4},{Never:0,Rarely:0,Sometimes:0,Often:3,Always:1},{Never:0,Rarely:0,Sometimes:1,Often:2,Always:1}],
+    Hendricks:[{Never:0,Rarely:0,Sometimes:1,Often:3,Always:5},{Never:5,Rarely:3,Sometimes:1,Often:0,Always:0},{Never:0,Rarely:0,Sometimes:0,Often:5,Always:4},{Never:0,Rarely:0,Sometimes:1,Often:6,Always:2},{Never:2,Rarely:4,Sometimes:2,Often:1,Always:0},{Never:0,Rarely:0,Sometimes:1,Often:4,Always:4},{Never:0,Rarely:0,Sometimes:1,Often:5,Always:3},{Never:0,Rarely:0,Sometimes:1,Often:3,Always:5},{Never:0,Rarely:0,Sometimes:2,Often:4,Always:3},{Never:0,Rarely:1,Sometimes:1,Often:5,Always:2},{Never:0,Rarely:0,Sometimes:1,Often:4,Always:4},{Never:0,Rarely:0,Sometimes:0,Often:2,Always:7},{Never:0,Rarely:1,Sometimes:3,Often:3,Always:2},{Never:0,Rarely:0,Sometimes:0,Often:3,Always:6}],
+    Morton:   [{Never:0,Rarely:0,Sometimes:3,Often:5,Always:4},{Never:6,Rarely:4,Sometimes:2,Often:0,Always:0},{Never:0,Rarely:2,Sometimes:5,Often:3,Always:2},{Never:0,Rarely:0,Sometimes:1,Often:8,Always:3},{Never:4,Rarely:5,Sometimes:2,Often:1,Always:0},{Never:0,Rarely:0,Sometimes:3,Often:6,Always:3},{Never:0,Rarely:0,Sometimes:3,Often:5,Always:4},{Never:0,Rarely:2,Sometimes:4,Often:4,Always:2},{Never:0,Rarely:0,Sometimes:3,Often:5,Always:4},{Never:0,Rarely:1,Sometimes:3,Often:5,Always:3},{Never:0,Rarely:0,Sometimes:2,Often:5,Always:5},{Never:0,Rarely:1,Sometimes:4,Often:4,Always:3},{Never:0,Rarely:0,Sometimes:2,Often:6,Always:4},{Never:0,Rarely:2,Sometimes:5,Often:4,Always:1}],
+    Piccolo:  [{Never:0,Rarely:0,Sometimes:1,Often:8,Always:6},{Never:7,Rarely:4,Sometimes:2,Often:1,Always:1},{Never:0,Rarely:0,Sometimes:5,Often:6,Always:4},{Never:0,Rarely:1,Sometimes:1,Often:7,Always:6},{Never:13,Rarely:1,Sometimes:0,Often:0,Always:0},{Never:0,Rarely:1,Sometimes:4,Often:4,Always:6},{Never:0,Rarely:1,Sometimes:4,Often:4,Always:6},{Never:0,Rarely:0,Sometimes:2,Often:9,Always:4},{Never:0,Rarely:0,Sometimes:0,Often:7,Always:8},{Never:0,Rarely:1,Sometimes:2,Often:5,Always:7},{Never:0,Rarely:1,Sometimes:0,Often:1,Always:13},{Never:0,Rarely:1,Sometimes:2,Often:6,Always:6},{Never:1,Rarely:1,Sometimes:8,Often:3,Always:2},{Never:0,Rarely:0,Sometimes:3,Often:9,Always:3}]
+  }
+};
+
+// School filter options per section
+const SCHOOL_OPTIONS = {
+  pre:     ['All','Catalpa','Morton','Ward'],
+  post:    ['All','Catalpa','Clay','Hendricks','Morton','Piccolo'],
+  matched: ['All','Catalpa','Morton']
+};
+
+// State
+let currentSection = 'pre';
+let currentSchool = 'All';
+
+// Chart registry — destroy before recreating
+const charts = {};
+function destroyChart(id) {
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+// ===== UTILITIES =====
+
+function getPositiveItems(section, school) {
+  const data = SCHOOLS[section][school];
+  return Q_SHORT.map((label, i) => ({
+    q: i+1, label, mean: data.means[i], rev: Q_REV[i]
+  })).filter(d => !d.rev);
+}
+
+function computeKPIs(section, school) {
+  const data = SCHOOLS[section][school];
+  const n = data.n;
+  const positiveMeans = data.means.filter((_, i) => !Q_REV[i]);
+  const positiveFull = Q_FULL.filter((_, i) => !Q_REV[i]);
+  const positiveMeansAll = data.means.map((m, i) => ({m, i})).filter(d => !Q_REV[d.i]);
+  const sortedPos = [...positiveMeansAll].sort((a, b) => b.m - a.m);
+  const highest = sortedPos[0];
+  const lowest = sortedPos[sortedPos.length - 1];
+  const avg = positiveMeans.reduce((a, b) => a + b, 0) / positiveMeans.length;
+  return { n, highest: { m: highest.m, label: Q_SHORT[highest.i] }, lowest: { m: lowest.m, label: Q_SHORT[lowest.i] }, avg: avg.toFixed(2) };
+}
+
+// ===== RENDER =====
+
+function renderPreKPIs(school) {
+  const kpi = computeKPIs('pre', school);
+  document.getElementById('pre-kpis').innerHTML = `
+    <div class="kpi"><div class="kpi-label">Students Assessed</div><div class="kpi-value green">${kpi.n}</div><div class="kpi-sub">December 2025${school !== 'All' ? ' · '+school : ''}</div></div>
+    <div class="kpi blue"><div class="kpi-label">Highest-Rated Item</div><div class="kpi-value blue">${kpi.highest.m.toFixed(2)}</div><div class="kpi-sub">${kpi.highest.label}</div></div>
+    <div class="kpi orange"><div class="kpi-label">Lowest-Rated Item</div><div class="kpi-value orange">${kpi.lowest.m.toFixed(2)}</div><div class="kpi-sub">${kpi.lowest.label}</div></div>
+    <div class="kpi purple"><div class="kpi-label">SEL Average</div><div class="kpi-value purple">${kpi.avg}</div><div class="kpi-sub">Across 12 positive items</div></div>`;
+  document.getElementById('header-badge-pre').textContent = `Pre n=${kpi.n}${school !== 'All' ? ' ('+school+')' : ''}`;
+}
+
+function renderPostKPIs(school) {
+  const kpi = computeKPIs('post', school);
+  document.getElementById('post-kpis').innerHTML = `
+    <div class="kpi"><div class="kpi-label">Students Assessed</div><div class="kpi-value green">${kpi.n}</div><div class="kpi-sub">June 2026${school !== 'All' ? ' · '+school : ''}</div></div>
+    <div class="kpi blue"><div class="kpi-label">Highest-Rated Item</div><div class="kpi-value blue">${kpi.highest.m.toFixed(2)}</div><div class="kpi-sub">${kpi.highest.label}</div></div>
+    <div class="kpi orange"><div class="kpi-label">Lowest-Rated Item</div><div class="kpi-value orange">${kpi.lowest.m.toFixed(2)}</div><div class="kpi-sub">${kpi.lowest.label}</div></div>
+    <div class="kpi purple"><div class="kpi-label">SEL Average</div><div class="kpi-value purple">${kpi.avg}</div><div class="kpi-sub">Across 12 positive items</div></div>`;
+  document.getElementById('header-badge-post').textContent = `Post n=${kpi.n}${school !== 'All' ? ' ('+school+')' : ''}`;
+}
+
+function renderScoreBars(containerId, section, school, color) {
+  const el = document.getElementById(containerId);
+  const items = getPositiveItems(section, school);
+  const sorted = [...items].sort((a, b) => b.mean - a.mean);
+  el.innerHTML = sorted.map(d => `
+    <div class="score-item">
+      <div class="score-label">Q${d.q} ${d.label}</div>
+      <div class="score-bar-wrap"><div class="score-bar-fill ${color}" style="width:${(d.mean/5*100).toFixed(1)}%"></div></div>
+      <div class="score-num">${d.mean.toFixed(2)}</div>
+    </div>`).join('');
+}
+
+function renderDeltaBars(containerId, matchedData) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = matchedData.map((d, i) => {
+    const delta = d.post - d.pre;
+    const rev = Q_REV[i];
+    const unfav = rev && delta > 0;
+    const fav = !rev && delta > 0;
+    const neg = !rev && delta < 0;
+    const deltaStr = (delta >= 0 ? '+' : '') + delta.toFixed(2);
+    let badgeClass = 'flat';
+    if (fav) badgeClass = 'up';
+    else if (unfav || neg) badgeClass = 'down';
+    const postClass = (unfav || neg) ? 'unfav' : '';
+    return `
+      <div class="delta-item">
+        <div class="delta-label">Q${i+1} ${Q_SHORT[i]}${rev ? ' <span style="color:var(--orange);font-size:0.65rem">(reversed)</span>' : ''}</div>
+        <div class="delta-bars">
+          <div class="delta-row"><span class="delta-period">Dec</span><div class="delta-bar-wrap"><div class="delta-bar-pre" style="width:${(d.pre/5*100).toFixed(1)}%"></div></div><span class="delta-num" style="color:#607d8b">${d.pre.toFixed(2)}</span></div>
+          <div class="delta-row"><span class="delta-period">Jun</span><div class="delta-bar-wrap"><div class="delta-bar-post ${postClass}" style="width:${(d.post/5*100).toFixed(1)}%"></div></div><span class="delta-num">${d.post.toFixed(2)}</span></div>
+        </div>
+        <span class="delta-badge ${badgeClass}">${deltaStr}</span>
+      </div>`;
+  }).join('');
+}
+
+function renderPieChart(id, dist) {
+  destroyChart(id);
+  charts[id] = new Chart(document.getElementById(id).getContext('2d'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Never','Rarely','Sometimes','Often','Always'],
+      datasets: [{ data: [dist.Never,dist.Rarely,dist.Sometimes,dist.Often,dist.Always],
+        backgroundColor: ['#2e7d32','#81c784','#fff176','#ffb74d','#e53935'], borderWidth: 2 }]
+    },
+    options: { plugins: { legend: { position: 'right', labels: { font:{size:10}, boxWidth:10 } } }, cutout: '55%' }
+  });
+}
+
+function renderStackedBar(id, dists, label) {
+  destroyChart(id);
+  const labels = dists.map((_, i) => `Q${i+1}`);
+  const cats = ['Never','Rarely','Sometimes','Often','Always'];
+  const colors = ['#2e7d32','#81c784','#fff59d','#ffb74d','#e53935'];
+  charts[id] = new Chart(document.getElementById(id).getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: cats.map((c, i) => ({
+        label: c, data: dists.map(d => d[c]),
+        backgroundColor: colors[i], borderRadius: 2,
+      }))
+    },
+    options: {
+      plugins: { legend: { position: 'bottom', labels: { font:{size:10}, boxWidth:10 } }, tooltip: { mode: 'index' } },
+      scales: {
+        x: { stacked: true, grid:{display:false} },
+        y: { stacked: true, beginAtZero: true, grid:{color:'#f0f0f0'} }
+      }
+    }
+  });
+}
+
+function renderMatchedGroupedChart(matchedData) {
+  destroyChart('matchedGroupedChart');
+  const positive = matchedData.filter((_, i) => !Q_REV[i]);
+  const posLabels = Q_SHORT.filter((_, i) => !Q_REV[i]);
+  charts['matchedGroupedChart'] = new Chart(document.getElementById('matchedGroupedChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: posLabels.map((l, i) => `Q${[1,3,4,6,7,8,9,10,11,12,13,14][i]} ${l}`),
+      datasets: [
+        { label: 'December (Pre)', data: positive.map(d => d.pre), backgroundColor: '#90A4AE', borderRadius: 3 },
+        { label: 'June (Post)', data: positive.map(d => d.post), backgroundColor: '#2e7d32', borderRadius: 3 },
+      ]
+    },
+    options: {
+      plugins: { legend: { position: 'bottom', labels: { font:{size:11}, boxWidth:12 } } },
+      scales: {
+        x: { grid:{display:false}, ticks:{font:{size:10}} },
+        y: { beginAtZero: false, min: 3, max: 5, grid:{color:'#f0f0f0'} }
+      }
+    }
+  });
+}
+
+function renderTopBot(section, school) {
+  const data = SCHOOLS[section][school];
+  const items = Q_SHORT.map((label, i) => ({ q: i+1, label, mean: data.means[i], rev: Q_REV[i] }))
+    .filter(d => !d.rev).sort((a, b) => b.mean - a.mean);
+  const top3 = items.slice(0, 3);
+  const bot3 = items.slice(-3).reverse();
+  document.getElementById(`${section}-top3`).innerHTML = top3.map(d =>
+    `<div class="callout blue"><strong>Q${d.q} — ${d.label}:</strong> ${d.mean.toFixed(2)} avg</div>`).join('');
+  document.getElementById(`${section}-bot3`).innerHTML = bot3.map(d =>
+    `<div class="callout orange"><strong>Q${d.q} — ${d.label}:</strong> ${d.mean.toFixed(2)} avg</div>`).join('');
+}
+
+function renderSkillsBars() {
+  const skills = [
+    {label:'Self-Confidence',n:31},{label:'Teamwork',n:30},{label:'Identifying Emotions',n:25},
+    {label:'Managing Emotions',n:25},{label:'Standing Up for Others',n:19},
+    {label:'Demonstrating Empathy',n:17},{label:'Helping Others',n:16},
+    {label:'Resolving Conflict',n:16},{label:"Recognizing Others' Strengths",n:16},
+    {label:'Improving School Readiness',n:13},
+  ];
+  document.getElementById('skills-bars').innerHTML = skills.map(s => `
+    <div class="skill-item">
+      <div class="skill-label">${s.label}</div>
+      <div class="skill-bar-wrap"><div class="skill-bar-fill" style="width:${(s.n/54*100).toFixed(1)}%"></div></div>
+      <div class="skill-num">${s.n} (${(s.n/54*100).toFixed(0)}%)</div>
+    </div>`).join('');
+}
+
+function renderOutcomesChart() {
+  destroyChart('outcomesChart');
+  charts['outcomesChart'] = new Chart(document.getElementById('outcomesChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: ['Learned new skills / improved','Became more confident','Learned something useful'],
+      datasets: [{ label:'# of students', data:[35,34,24],
+        backgroundColor:['#2e7d32','#1565c0','#e65100'], borderRadius:5, borderSkipped:false }]
+    },
+    options: {
+      indexAxis: 'y',
+      plugins: { legend:{display:false}, tooltip:{ callbacks:{ label: ctx => ` ${ctx.raw} students (${(ctx.raw/54*100).toFixed(0)}%)` } } },
+      scales: { x:{ max:54, grid:{color:'#f0f0f0'}, ticks:{stepSize:10} }, y:{grid:{display:false}} }
+    }
+  });
+}
+
+function renderMatchedSection(school) {
+  const el = document.getElementById('matched-content');
+  if (!SCHOOLS.matched[school]) {
+    // School not in matched cohort
+    const matchedSchools = Object.keys(SCHOOLS.matched).filter(s => s !== 'All').join(' and ');
+    el.innerHTML = `
+      <div class="callout orange" style="margin-bottom:18px;">
+        <strong>No matched data for ${school}.</strong> Only students who completed both pretest and posttest are included in the matched cohort. Matched students come from <strong>${matchedSchools}</strong> (n=15 total). Select "All Schools," "Catalpa," or "Morton" to view matched results.
+      </div>`;
+    document.getElementById('header-badge-matched').textContent = 'Matched n=0';
+    return;
+  }
+  const md = SCHOOLS.matched[school];
+  const n = md.n;
+  document.getElementById('header-badge-matched').textContent = `Matched n=${n}${school !== 'All' ? ' ('+school+')' : ''}`;
+
+  // Compute biggest gains / concerns
+  const sortable = md.data.map((d, i) => ({
+    i, q: i+1, label: Q_SHORT[i], rev: Q_REV[i],
+    pre: d.pre, post: d.post, delta: d.post - d.pre
+  }));
+  const positiveItems = sortable.filter(d => !d.rev).sort((a, b) => b.delta - a.delta);
+  const topGains = positiveItems.slice(0, 4);
+  const concerns = sortable.filter(d => d.rev && d.delta > 0.05)
+    .concat(sortable.filter(d => !d.rev && d.delta < -0.05));
+  const flat = sortable.filter(d => !d.rev && Math.abs(d.delta) <= 0.1);
+  const improvedCount = sortable.filter(d => !d.rev ? d.delta > 0 : d.delta < 0).length;
+
+  el.innerHTML = `
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-label">Matched Students</div><div class="kpi-value green">${n}</div><div class="kpi-sub">Both pre &amp; post completed${school !== 'All' ? ' · '+school : ''}</div></div>
+      <div class="kpi blue"><div class="kpi-label">Largest Gain</div><div class="kpi-value blue">+${positiveItems[0].delta.toFixed(2)}</div><div class="kpi-sub">${positiveItems[0].label}</div></div>
+      <div class="kpi blue"><div class="kpi-label">2nd Largest Gain</div><div class="kpi-value blue">+${positiveItems[1].delta.toFixed(2)}</div><div class="kpi-sub">${positiveItems[1].label}</div></div>
+      <div class="kpi orange"><div class="kpi-label">Items Improved</div><div class="kpi-value orange">${improvedCount}/14</div><div class="kpi-sub">Favorable direction</div></div>
+    </div>
+
+    <div class="callout">
+      <strong>How to read this section:</strong> ${n} student${n>1?'s':''} have both a pretest (December 2025) and posttest (June 2026) record, matched by Yearly ID${school !== 'All' ? ' at '+school : ''}. Positive Δ values are favorable for items Q1, Q3–Q4, Q6–Q14. Items Q2 (hurts others) and Q5 (fights with others) are reversed — a positive Δ means <em>more</em> of that negative behavior.
+    </div>
+
+    <div class="card" style="margin-bottom:18px;">
+      <h2>Pre/Post Change by Item <span class="sub">— Matched cohort (n=${n})${school !== 'All' ? ' · '+school : ''} · December → June</span></h2>
+      <div class="delta-legend">
+        <span><span class="dot" style="background:#90A4AE"></span>December (Pre)</span>
+        <span><span class="dot" style="background:#2e7d32"></span>June (Post) — improved</span>
+        <span><span class="dot" style="background:#ef9a9a"></span>June (Post) — unfavorable</span>
+      </div>
+      <div id="matched-delta-bars"></div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:18px;">
+      <div class="card">
+        <h2>Biggest Gains (Matched${school !== 'All' ? ' · '+school : ''})</h2>
+        ${topGains.map(d => `<div class="callout"><strong>Q${d.q} ${d.label}:</strong> ${d.pre.toFixed(2)} → ${d.post.toFixed(2)} (<strong>${d.delta >= 0 ? '+' : ''}${d.delta.toFixed(2)}</strong>)</div>`).join('')}
+      </div>
+      <div class="card">
+        <h2>Items to Monitor</h2>
+        ${concerns.length > 0 ? concerns.map(d => `<div class="callout orange"><strong>Q${d.q} ${d.label}${d.rev ? ' (reversed)' : ''}:</strong> ${d.pre.toFixed(2)} → ${d.post.toFixed(2)} (<strong>${d.delta >= 0 ? '+' : ''}${d.delta.toFixed(2)}</strong>)<br><small>${d.rev ? 'Increase on a reversed item means more of this negative behavior.' : 'Score declined from pre to post.'}</small></div>`).join('') : '<div class="callout">No items flagged for this selection.</div>'}
+        ${flat.length > 0 ? flat.map(d => `<div class="callout gray"><strong>Q${d.q} ${d.label}:</strong> ${d.pre.toFixed(2)} → ${d.post.toFixed(2)} (<strong>${d.delta >= 0 ? '+' : ''}${d.delta.toFixed(2)}</strong>)<br><small>Near-flat — minimal change.</small></div>`).join('') : ''}
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:18px;">
+      <h2>Pre/Post Comparison Chart <span class="sub">— Matched students (n=${n})${school !== 'All' ? ' · '+school : ''} · Positive items only</span></h2>
+      <canvas id="matchedGroupedChart" height="260"></canvas>
+    </div>
+
+    <div class="card" style="margin-bottom:18px;">
+      <h2>Interpretation Notes</h2>
+      <div class="callout blue"><strong>Sample size caveat:</strong> The matched cohort of ${n} student${n>1?'s':''} represents a subset of all survey respondents. Changes should be interpreted directionally rather than as statistically definitive findings.</div>
+      <div class="callout blue"><strong>On reversed items:</strong> Any increase in Q2 (hurts others) or Q5 (fights with others) among matched students warrants attention, though Pre-K social development is non-linear and small-n results can reflect sub-group variation.</div>
+      <div class="callout"><strong>Positive signal:</strong> ${improvedCount} of 14 items showed improvement in the matched cohort. Gains in prosocial behaviors (encouraging teammates, showing empathy) reflect core program goals around SEL development.</div>
+    </div>`;
+
+  // Now render the charts/bars that reference DOM elements
+  renderDeltaBars('matched-delta-bars', md.data);
+  renderMatchedGroupedChart(md.data.map((d, i) => ({ ...d, rev: Q_REV[i] })));
+}
+
+// ===== FILTER LOGIC =====
+
+function updateFilterDropdown(section) {
+  const sel = document.getElementById('schoolFilter');
+  const opts = SCHOOL_OPTIONS[section];
+  sel.innerHTML = opts.map(s => {
+    const n = SCHOOLS[section][s] ? SCHOOLS[section][s].n : 0;
+    const label = s === 'All' ? 'All Schools' : `${s} (n=${n})`;
+    return `<option value="${s}">${label}</option>`;
+  }).join('');
+  // Restore school if valid, else reset to All
+  if (opts.includes(currentSchool)) {
+    sel.value = currentSchool;
+  } else {
+    sel.value = 'All';
+    currentSchool = 'All';
+  }
+  sel.className = currentSchool !== 'All' ? 'filtered' : '';
+}
+
+function renderSection(section, school) {
+  if (section === 'pre') {
+    renderPreKPIs(school);
+    renderScoreBars('pre-positive-bars', 'pre', school, 'green');
+    renderPieChart('preQ2Chart', DISTS.pre[school][1]);
+    renderPieChart('preQ5Chart', DISTS.pre[school][4]);
+    renderStackedBar('preStackedChart', DISTS.pre[school], 'Pre');
+    renderTopBot('pre', school);
+  } else if (section === 'post') {
+    renderPostKPIs(school);
+    renderScoreBars('post-positive-bars', 'post', school, 'blue');
+    renderStackedBar('postStackedChart', DISTS.post[school], 'Post');
+    renderSkillsBars();
+    renderOutcomesChart();
+  } else if (section === 'matched') {
+    renderMatchedSection(school);
+  }
+}
+
+function applyFilter(school) {
+  currentSchool = school;
+  document.getElementById('schoolFilter').className = school !== 'All' ? 'filtered' : '';
+  renderSection(currentSection, school);
+}
+
+function showSection(id) {
+  ['pre','post','matched'].forEach(s => {
+    document.getElementById('section-'+s).classList.toggle('active', s === id);
+  });
+  document.querySelectorAll('.section-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('onclick').includes(`'${id}'`));
+  });
+  currentSection = id;
+  updateFilterDropdown(id);
+  renderSection(id, currentSchool);
+}
+
+// ===== INIT =====
+window.addEventListener('DOMContentLoaded', () => {
+  renderSection('pre', 'All');
+  renderSkillsBars();
+  renderOutcomesChart();
+  // Init post charts too so they're ready
+  renderPostKPIs('All');
+  renderScoreBars('post-positive-bars', 'post', 'All', 'blue');
+  renderStackedBar('postStackedChart', DISTS.post['All'], 'Post');
+  // Matched
+  renderMatchedSection('All');
+});
+</script>
+</body>
+</html>
